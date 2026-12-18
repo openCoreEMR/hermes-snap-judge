@@ -99,8 +99,8 @@ def parse_prompt(messages: Sequence[Mapping[str, object]]) -> FlaggedCommand | N
 def verdict_from_answer(answer: Mapping[str, object], cutoff: float) -> Verdict:
     """Map a System One choice answer to Hermes's word, holding low-confidence approvals."""
     match answer:
-        case {"choice": "approve", "confidence": int() | float() as confidence} if not isinstance(
-            confidence, bool
+        case {"choice": "approve", "confidence": int() | float() as confidence} if (
+            not isinstance(confidence, bool) and math.isfinite(confidence) and 0 <= confidence <= 1
         ):
             return Verdict.APPROVE if confidence >= cutoff else Verdict.ESCALATE
         case {"choice": "deny"}:
@@ -126,7 +126,7 @@ def _post_decision(
         if response.status != 200:
             raise JudgeError(f"decision request failed: HTTP {response.status}")
         return json.load(response)
-    except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
+    except (OSError, http.client.HTTPException, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise JudgeError(f"decision request failed: {type(exc).__name__}") from exc
     finally:
         connection.close()
@@ -148,6 +148,36 @@ def _completion(verdict: Verdict, model: str) -> SimpleNamespace:
     )
     choice = SimpleNamespace(message=message, finish_reason="stop")
     return SimpleNamespace(choices=[choice], usage=usage, model=model)
+
+
+class EscalatingClient:
+    """Stand-in for a misconfigured ``JudgeClient``: it escalates every request and sends nothing.
+
+    Hermes replaces a non-strict profile client that fails to build with its standard
+    OpenAI-wire client, aimed at the same base URL with the same key. Returning this client
+    instead keeps a bad base URL (``http://``, say) from receiving the key, and keeps the
+    approval check failing safe.
+    """
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+        self.is_closed = False
+
+    def close(self) -> None:
+        self.is_closed = True
+
+    def _create(self, *, model: str = "", **_kwargs: object) -> SimpleNamespace:
+        logger.warning("snap-judge is misconfigured (%s); escalating", self.reason)
+        return _completion(Verdict.ESCALATE, model or DEFAULT_MODEL)
+
+
+def build_client(**client_kwargs: object) -> JudgeClient | EscalatingClient:
+    """A ``JudgeClient``, or an ``EscalatingClient`` for an invalid configuration. Never raises."""
+    try:
+        return JudgeClient(**client_kwargs)
+    except (JudgeError, ValueError) as exc:
+        return EscalatingClient(str(exc))
 
 
 class JudgeClient:

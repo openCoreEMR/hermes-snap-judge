@@ -17,10 +17,17 @@ from .judge import DEFAULT_BASE_URL, DEFAULT_MODEL
 
 class SnapJudgeProfile(ProviderProfile):
     def create_client(self, **client_kwargs: Any) -> Any:
-        """Return the decisions-API client in place of an OpenAI one."""
-        from .judge import JudgeClient
+        """Return the decisions-API client in place of an OpenAI one.
 
-        return JudgeClient(**client_kwargs)
+        This never raises. Hermes would replace a failed build with its standard client, aimed at
+        the configured base URL with the same key, so a bad configuration gets a client that
+        escalates every request instead. ``strict_client`` would also stop that fallback, but it
+        puts the profile in the auxiliary auto-discovery chain, and this client answers only
+        smart-approval prompts.
+        """
+        from .judge import build_client
+
+        return build_client(**client_kwargs)
 
     def fetch_models(
         self, *, api_key: str | None = None, base_url: str | None = None, timeout: float = 8.0

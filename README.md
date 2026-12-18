@@ -10,7 +10,7 @@ This plugin takes the command and the guard's reason out of Hermes's prompt. It 
 
 ## How it fails
 
-The plugin fails toward the person. An unparseable prompt, an unknown answer shape, a network or API error, or a timeout all answer ESCALATE. A DENY still reaches the person as that Allow once / Deny card. Any other auxiliary task routed to it gets ESCALATE, so you should route only the approval task to it.
+The plugin fails toward the person. An unparseable prompt, an unknown answer shape, a confidence outside 0 to 1, a network or API error, or a timeout all answer ESCALATE. So does a bad configuration (no API key, a base URL that isn't https, or a malformed cutoff): the plugin then sends nothing, rather than letting Hermes fall back to its standard client with your key. A DENY still reaches the person as that Allow once / Deny card. Any other auxiliary task routed to it gets ESCALATE, so you should route only the approval task to it.
 
 ## Install
 

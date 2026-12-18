@@ -210,6 +210,43 @@ def test_non_https_base_url_refuses_to_build(base_url):
         judge.JudgeClient(api_key="k", base_url=base_url)
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"api_key": ""},
+        {"api_key": "k", "base_url": "http://api.subq.ai"},
+    ],
+)
+def test_profile_never_falls_back_to_hermes_standard_client(captured, kwargs):
+    conftest = sys.modules["conftest"]
+    (profile,) = [p for p in conftest.REGISTERED if p.name == "snap-judge"]
+    client = profile.create_client(**kwargs)
+    assert isinstance(client, judge_module_of(client).EscalatingClient)
+    assert _reply(client) == "ESCALATE"
+    assert "host" not in captured
+
+
+def test_malformed_cutoff_builds_an_escalating_client(captured, monkeypatch):
+    monkeypatch.setenv(judge.CUTOFF_ENV, "high")
+    assert _reply(judge.build_client(api_key="k")) == "ESCALATE"
+    assert "host" not in captured
+
+
+@pytest.mark.parametrize("confidence", [2, -0.1, float("nan"), float("inf")])
+def test_out_of_range_confidence_escalates(captured, confidence):
+    captured["answer"] = {"type": "choice", "choice": "approve", "confidence": confidence}
+    assert _reply(judge.JudgeClient(api_key="k")) == "ESCALATE"
+
+
+def test_undecodable_body_escalates(captured):
+    captured["response"] = lambda: FakeResponse(b"\xff")
+    assert _reply(judge.JudgeClient(api_key="k")) == "ESCALATE"
+
+
+def judge_module_of(client):
+    return sys.modules[type(client).__module__]
+
+
 def test_plugin_registers_the_snap_judge_provider() -> None:
     conftest = sys.modules["conftest"]
     (profile,) = [p for p in conftest.REGISTERED if p.name == "snap-judge"]
