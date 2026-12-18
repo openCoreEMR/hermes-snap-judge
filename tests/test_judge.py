@@ -174,7 +174,7 @@ def test_other_aux_prompts_escalate_without_a_request(captured):
         messages=_messages("Summarize this conversation."), model="m"
     )
     assert reply.choices[0].message.content == "ESCALATE"
-    assert "request" not in captured
+    assert "host" not in captured
 
 
 def test_injection_text_cannot_break_out_of_the_command(captured):
@@ -215,6 +215,9 @@ def test_non_https_base_url_refuses_to_build(base_url):
     [
         {"api_key": ""},
         {"api_key": "k", "base_url": "http://api.subq.ai"},
+        {"api_key": "k", "base_url": "https://[broken"},
+        {"api_key": "k", "base_url": "https://api.subq.ai:99999"},
+        {"api_key": "k", "base_url": "https://"},
     ],
 )
 def test_profile_never_falls_back_to_hermes_standard_client(captured, kwargs):

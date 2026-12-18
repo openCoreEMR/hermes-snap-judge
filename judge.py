@@ -190,6 +190,13 @@ class JudgeClient:
         self.base_url = base_url or DEFAULT_BASE_URL
         if not self.base_url.startswith("https://"):
             raise JudgeError(f"the decisions API base URL must use https: {self.base_url!r}")
+        try:
+            url = urllib.parse.urlsplit(self.base_url)
+            _ = url.port  # raises ValueError for a port that isn't a number in range
+        except ValueError as exc:
+            raise JudgeError(f"malformed decisions API base URL: {self.base_url!r}") from exc
+        if not url.hostname:
+            raise JudgeError(f"the decisions API base URL has no host: {self.base_url!r}")
         self.cutoff = read_cutoff()
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
         self.is_closed = False
