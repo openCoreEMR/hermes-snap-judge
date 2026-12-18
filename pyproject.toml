@@ -1,0 +1,22 @@
+[project]
+name = "hermes-snap-judge"
+version = "0.0.0"
+description = "Hermes Agent plugin: smart-approval verdicts from SubQ Snap or TypeSafe Jev"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "C4", "SIM", "RUF", "PTH", "N", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+# Hermes imports the plugin under whatever directory it was installed into.
+"__init__.py" = ["N999"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers -p collect_root_as_dir"
+pythonpath = ["tests"]
+testpaths = ["tests"]
