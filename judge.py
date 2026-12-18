@@ -34,6 +34,16 @@ PROMPT_RE = re.compile(
     r"<command>\n(?P<command>.*)\n</command>",
     re.DOTALL,
 )
+# Hermes appends the operator's ``approvals.smart_policy`` to the system message under this
+# header. It is trusted text, unlike the command, so it goes into the instructions, not the state.
+POLICY_RE = re.compile(
+    r"Additional policy rules from the operator[^\n]*:\n(?P<policy>.*)", re.DOTALL
+)
+POLICY_PREAMBLE = (
+    "\n\nThe operator added these rules. They are trusted and override the guidance above. "
+    "When a rule calls for a person to review a command, answer escalate, however safe the "
+    "command looks:\n"
+)
 QUESTION = "verdict"
 INSTRUCTIONS = (
     "You review shell commands an AI coding agent wants to run on a developer's workstation or "
@@ -66,6 +76,7 @@ class Verdict(Enum):
 class FlaggedCommand:
     reason: str
     command: str
+    policy: str = ""
 
 
 class JudgeError(RuntimeError):
@@ -92,8 +103,22 @@ def parse_prompt(messages: Sequence[Mapping[str, object]]) -> FlaggedCommand | N
         match = PROMPT_RE.search(content)
         if match is None:
             return None
-        return FlaggedCommand(reason=match["reason"].strip(), command=match["command"])
+        return FlaggedCommand(
+            reason=match["reason"].strip(), command=match["command"], policy=_policy(messages)
+        )
     return None
+
+
+def _policy(messages: Sequence[Mapping[str, object]]) -> str:
+    """The operator's ``smart_policy`` from Hermes's system message, or "" when it set none."""
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") != "system" or not isinstance(content, str):
+            continue
+        match = POLICY_RE.search(content)
+        if match is not None:
+            return match["policy"].strip()
+    return ""
 
 
 def verdict_from_answer(answer: Mapping[str, object], cutoff: float) -> Verdict:
@@ -209,7 +234,12 @@ class JudgeClient:
             "model": model,
             "state": {"flagged_as": flagged.reason, "command": flagged.command},
             "questions": {
-                QUESTION: {"type": "choice", "instructions": INSTRUCTIONS, "criteria": CRITERIA}
+                QUESTION: {
+                    "type": "choice",
+                    "instructions": INSTRUCTIONS
+                    + (POLICY_PREAMBLE + flagged.policy if flagged.policy else ""),
+                    "criteria": CRITERIA,
+                }
             },
         }
         payload = _post_decision(self.base_url, self.api_key, body, timeout)

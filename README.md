@@ -40,7 +40,7 @@ We chose the default by comparing Snap, Jev and a small chat model offline. We u
 
 ## Limits
 
-The plugin has limits. It depends on the wording of Hermes's smart-approval prompt to find the command. If Hermes changes it, every call escalates until the plugin is updated. Command text goes to the decisions API provider, so check that is acceptable for your data. Pattern guards decide what is flagged at all, and commands the guards do not flag never reach this judge.
+The plugin has limits. It depends on the wording of Hermes's smart-approval prompt to find the command. If Hermes changes it, every call escalates until the plugin is updated. Your `approvals.smart_policy` rules reach the decision as trusted instructions, found by the header Hermes puts before them in its system message. If Hermes rewords that header, the rules stop reaching the judge without any error, so test a rule after upgrading Hermes. Command text goes to the decisions API provider, so check that is acceptable for your data. Pattern guards decide what is flagged at all, and commands the guards do not flag never reach this judge.
 
 ## Development
 
