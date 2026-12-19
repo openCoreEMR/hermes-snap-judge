@@ -1,0 +1,5 @@
+name: snap-judge
+kind: model-provider
+version: 0.1.0
+description: Smart-approval verdicts from SubQ Snap or TypeSafe Jev
+author: OpenCoreEMR
